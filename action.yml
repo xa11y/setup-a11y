@@ -115,21 +115,14 @@ runs:
         # Every package above comes from the Ubuntu archive. The runner image
         # also lists packages.microsoft.com, which has answered apt with 403
         # ("no longer signed"), and one failed InRelease fails the whole
-        # update. Set that source aside for this install only and put it back
-        # afterwards, so later steps see the runner's sources unchanged.
-        aside=$(mktemp -d)
-        restore_sources() {
-          for f in "$aside"/*; do
-            [ -e "$f" ] || continue
-            sudo mv "$f" /etc/apt/sources.list.d/
-          done
-        }
-        trap restore_sources EXIT
+        # update. Drop that source for the rest of the job: the runner is
+        # discarded afterwards, and a caller's own later `apt-get update`
+        # would otherwise hit the same 403.
         for f in /etc/apt/sources.list.d/*; do
           [ -f "$f" ] || continue
           if grep -q 'packages\.microsoft\.com' "$f"; then
-            echo "setup-a11y: setting aside $f for the install"
-            sudo mv "$f" "$aside"/
+            echo "setup-a11y: removing apt source $f (packages.microsoft.com)"
+            sudo rm -f "$f"
           fi
         done
         sudo apt-get update
